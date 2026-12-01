@@ -1,6 +1,7 @@
 package cz.jpetrla.garmin.demo.activity.api;
 
 import cz.jpetrla.garmin.demo.activity.ActivityService;
+import cz.jpetrla.garmin.demo.activity.InvalidActivityFileException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -11,7 +12,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/activities")
@@ -26,7 +30,9 @@ public class ActivityController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<ActivityResponse> upload(@RequestPart("file") MultipartFile file) {
-        ActivityResponse response = activityService.processActivity(file);
+        validateFile(file);
+        byte[] content = readContent(file);
+        ActivityResponse response = activityService.importFit(content);
         URI location = URI.create("/api/activities/" + response.id());
         return ResponseEntity.created(location).body(response);
     }
@@ -47,5 +53,24 @@ public class ActivityController {
     public ResponseEntity<Void> deleteActivity(@PathVariable Long id) {
         activityService.deleteActivity(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private void validateFile(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new InvalidActivityFileException("File is empty.");
+        }
+
+        String fileName = file.getOriginalFilename();
+        if (fileName == null || !fileName.toLowerCase(Locale.ROOT).endsWith(".fit")) {
+            throw new InvalidActivityFileException("Only .fit files are supported.");
+        }
+    }
+
+    private static byte[] readContent(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read uploaded file", e);
+        }
     }
 }

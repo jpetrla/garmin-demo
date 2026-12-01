@@ -13,15 +13,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -31,14 +27,9 @@ public class ActivityService {
     private final ActivityRepository activityRepository;
     private final ActivityMapper activityMapper;
 
-    // Intentionally not @Transactional: reading and parsing the file must not hold a DB connection,
-    // and the repository calls below each run in their own short transaction.
-    public ActivityResponse processActivity(MultipartFile file) {
-        validateFile(file);
-
-        // Uploads are capped by spring.servlet.multipart.max-file-size, so holding the file in memory
-        // is cheap and lets us hash and parse the exact same bytes without stream bookkeeping.
-        byte[] content = readContent(file);
+    // Intentionally not @Transactional: parsing the file must not hold a DB connection, and the
+    // repository calls below each run in their own short transaction.
+    public ActivityResponse importFit(byte[] content) {
         ActivityData activityData = fitActivityParser.parse(new ByteArrayInputStream(content));
         String fileHash = sha256Hex(content);
 
@@ -83,17 +74,6 @@ public class ActivityService {
         activityRepository.deleteById(id);
     }
 
-    private void validateFile(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new InvalidActivityFileException("File is empty.");
-        }
-
-        String fileName = file.getOriginalFilename();
-        if (fileName == null || !fileName.toLowerCase(Locale.ROOT).endsWith(".fit")) {
-            throw new InvalidActivityFileException("Only .fit files are supported.");
-        }
-    }
-
     // file_hash carries the only unique constraint on the table besides the primary key, so the
     // constraint kind is enough to identify a duplicate upload. Narrowing this by constraint name
     // would mean relying on Hibernate parsing the name out of the driver's message text, which is
@@ -101,14 +81,6 @@ public class ActivityService {
     private static boolean isUniqueConstraintViolation(DataIntegrityViolationException e) {
         return e.getCause() instanceof ConstraintViolationException cve
                 && cve.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE;
-    }
-
-    private static byte[] readContent(MultipartFile file) {
-        try {
-            return file.getBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed to read uploaded file", e);
-        }
     }
 
     private static String sha256Hex(byte[] content) {

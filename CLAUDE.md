@@ -11,7 +11,7 @@ Spring Boot 4 / Java 25 REST API that imports Garmin `.fit` activity files into 
 ```bash
 ./mvnw verify                                   # full build + all tests + JaCoCo report (what CI runs)
 ./mvnw test -Dtest=ActivityServiceTest          # one test class
-./mvnw test -Dtest=ActivityServiceTest#processActivity_rejectsNullFile   # one test method
+./mvnw test -Dtest=ActivityServiceTest#importFit_throwsDuplicateActivityExceptionWhenFileHashAlreadyExists   # one test method
 docker compose up -d postgres                   # local DB (garmin_demo, user/password: garmin) for ./mvnw spring-boot:run
 docker compose up --build                       # DB + the app in a container (app on :8080)
 ```
@@ -24,12 +24,12 @@ docker compose up --build                       # DB + the app in a container (a
 Package-by-feature under `cz.jpetrla.garmin.demo`: `activity` (the feature, with `api`, `fit`, `persistence` subpackages) and `web` (cross-cutting MVC config and exception handling).
 
 Upload flow (`POST /api/activities/upload`, multipart part `file`):
-`ActivityController` → `ActivityService.processActivity` → `FitActivityParser` → `ActivityData` → `ActivityMapper` (MapStruct) → `ActivityEntity` → `ActivityResponse`.
+`ActivityController` (validates the upload and reads its bytes) → `ActivityService.importFit(byte[])` → `FitActivityParser` → `ActivityData` → `ActivityMapper` (MapStruct) → `ActivityEntity` → `ActivityResponse`.
 
 Things that span several files:
 
 - **FIT parsing is isolated behind `FitActivityParser`** (the only implementation is `GarminFitActivityParser`, using the Garmin FIT SDK). The parser owns all FIT validation: corrupt file, multiple sessions, and missing/non-absolute start time all throw `InvalidActivityFileException`. It returns an immutable `ActivityData`, which always has `startedAt`.
-- **Duplicate detection** uses a SHA-256 of the raw file bytes stored in the unique `file_hash` column. `ActivityService` does a fast `existsByFileHash` pre-check, and the unique constraint is the real guard against concurrent uploads (`DataIntegrityViolationException` → `DuplicateActivityException`). `processActivity` is deliberately not `@Transactional`. `ConcurrentActivityUploadIntegrationTest` covers the race.
+- **Duplicate detection** uses a SHA-256 of the raw file bytes stored in the unique `file_hash` column. `ActivityService` does a fast `existsByFileHash` pre-check, and the unique constraint is the real guard against concurrent uploads (`DataIntegrityViolationException` → `DuplicateActivityException`). `importFit` is deliberately not `@Transactional` (parsing must not hold a DB connection, and each repository call runs in its own transaction). `ConcurrentActivityUploadIntegrationTest` covers the race.
 - **Three parallel field lists**: `ActivityData` (parser output), `ActivityEntity` (DB; adds `id` and `fileHash`), `ActivityResponse` (API; adds `id`). `ActivityMapper` uses `unmappedTargetPolicy = ERROR`, which only catches target properties without a source (e.g. a new `ActivityEntity`/`ActivityResponse` field with no counterpart). It does **not** catch the reverse: a field added only to `ActivityData` (or to the entity for `toResponse`) is silently dropped, since `unmappedSourcePolicy` is left at its default `IGNORE`. So a new field must be added to all three by hand, plus the parser. A new field also needs a Flyway migration; `ddl-auto=validate` fails startup on any schema mismatch.
 - **Error mapping** is centralised in `web/GlobalExceptionHandler` (extends `ResponseEntityExceptionHandler`, returns RFC 7807 `ProblemDetail`): invalid file → 400, unknown sort property → 400, not found → 404, duplicate → 409, anything else → generic 500 with the detail logged but not returned.
 - **Listing** (`GET /api/activities`) returns `PagedModel`; the controller defaults to sort `startedAt,id` desc and the service appends an `id desc` tiebreaker to client-supplied sorts so paging stays stable.
