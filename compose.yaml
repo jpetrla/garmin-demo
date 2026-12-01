@@ -26,6 +26,9 @@ services:
     environment:
       # Inside the compose network the database is reachable by its service name, not localhost.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/garmin_demo
+      # Garmin Personal API key, passed through from the host environment (or an untracked .env file).
+      # Optional: without it the app starts and only the Garmin sync is unavailable.
+      GARMIN_PERSONAL_API_KEY: ${GARMIN_PERSONAL_API_KEY:-}
 
     ports:
       - "8080:8080"
