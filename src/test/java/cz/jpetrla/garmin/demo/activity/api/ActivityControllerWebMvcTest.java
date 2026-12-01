@@ -12,9 +12,13 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -90,5 +94,18 @@ class ActivityControllerWebMvcTest {
                 .andExpect(jsonPath("$.id").value(42));
 
         verify(activityService).importFit(content);
+    }
+
+    @Test
+    void upload_returnsGenericServerErrorWhenFileCannotBeRead() throws Exception {
+        MockMultipartFile unreadable = spy(new MockMultipartFile(
+                "file", "activity.fit", "application/octet-stream", new byte[]{1}));
+        doThrow(new IOException("disk error")).when(unreadable).getBytes();
+
+        mockMvc.perform(multipart("/api/activities/upload").file(unreadable))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.detail").value("An unexpected error occurred. Please try again later."));
+
+        verify(activityService, never()).importFit(any());
     }
 }
