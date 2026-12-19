@@ -3,6 +3,7 @@ package cz.jpetrla.garmin.demo.web;
 import cz.jpetrla.garmin.demo.activity.ActivityNotFoundException;
 import cz.jpetrla.garmin.demo.activity.DuplicateActivityException;
 import cz.jpetrla.garmin.demo.activity.InvalidActivityFileException;
+import cz.jpetrla.garmin.demo.activity.garmin.GarminApiException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DuplicateActivityException.class)
     public ProblemDetail handleDuplicateActivity(DuplicateActivityException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(GarminApiException.class)
+    public ProblemDetail handleGarminApiException(GarminApiException ex) {
+        if (ex.getStatus() != null && ex.getStatus().isSameCodeAs(HttpStatus.NOT_FOUND)) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Garmin activity not found.");
+        }
+
+        log.error("Garmin API call failed", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "The Garmin API is currently unavailable.");
     }
 
     @ExceptionHandler(Exception.class)
