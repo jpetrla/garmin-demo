@@ -7,16 +7,19 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -118,6 +121,34 @@ class GarminPersonalApiClientTest {
 
         assertThrows(GarminApiException.class, () -> client.getActivity(1L));
         server.verify();
+    }
+
+    @Test
+    void searchActivities_returnsEmptyListForEmptyBody() {
+        expectToken("jwt-1");
+        server.expect(once(), requestTo(SEARCH_PATH + "?start=0&limit=20"))
+                .andRespond(withSuccess());
+
+        assertEquals(List.of(), client.searchActivities(0, 20));
+    }
+
+    @Test
+    void missingTokenBody_throwsGarminApiException() {
+        server.expect(once(), requestTo(TOKEN_URL))
+                .andRespond(withSuccess());
+
+        assertThrows(GarminApiException.class, () -> client.getActivity(1L));
+    }
+
+    @Test
+    void ioError_isWrappedInGarminApiExceptionWithoutStatus() {
+        expectToken("jwt-1");
+        server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
+                .andRespond(withException(new IOException("connection reset")));
+
+        GarminApiException ex = assertThrows(GarminApiException.class, () -> client.getActivity(1L));
+
+        assertNull(ex.getStatus());
     }
 
     @Test

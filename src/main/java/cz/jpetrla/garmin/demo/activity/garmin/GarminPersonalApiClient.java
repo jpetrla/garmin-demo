@@ -59,7 +59,7 @@ public class GarminPersonalApiClient {
                 .retrieve()
                 .body(byte[].class));
 
-        if (file == null || file.length == 0) {
+        if (file == null) {
             throw new GarminApiException("Garmin returned an empty file for activity " + activityId);
         }
 

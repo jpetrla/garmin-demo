@@ -102,6 +102,15 @@ class GarminActivityControllerWebMvcTest {
     }
 
     @Test
+    void garminServerError_returnsBadGateway() throws Exception {
+        when(garminClient.getActivity(42L))
+                .thenThrow(new GarminApiException("failed", null, HttpStatus.SERVICE_UNAVAILABLE));
+
+        mockMvc.perform(get("/api/garmin/activities/42"))
+                .andExpect(status().isBadGateway());
+    }
+
+    @Test
     void garminNotFound_returnsNotFound() throws Exception {
         when(garminClient.getActivity(42L))
                 .thenThrow(new GarminApiException("failed", null, HttpStatus.NOT_FOUND));
