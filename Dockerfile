@@ -27,5 +27,9 @@ COPY --from=build /workspace/extracted/spring-boot-loader/ ./
 COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=build /workspace/extracted/application/ ./
 
+# Listen on all interfaces inside the container (application.properties defaults to loopback);
+# which host interface is exposed is decided by the port mapping, see compose.yaml.
+ENV SERVER_ADDRESS=0.0.0.0
+
 EXPOSE 8080
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: garmin
 
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql
@@ -31,7 +31,8 @@ services:
       GARMIN_PERSONAL_API_KEY: ${GARMIN_PERSONAL_API_KEY:-}
 
     ports:
-      - "8080:8080"
+      # Loopback only: the API has no authentication and serves personal health data.
+      - "127.0.0.1:8080:8080"
 
     depends_on:
       postgres:
