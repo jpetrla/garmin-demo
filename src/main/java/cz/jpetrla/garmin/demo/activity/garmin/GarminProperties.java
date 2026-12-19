@@ -1,16 +1,18 @@
 package cz.jpetrla.garmin.demo.activity.garmin;
 
-import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 
 @Getter
 @Setter
 @ToString
+@Validated
 @ConfigurationProperties("garmin")
 public class GarminProperties {
 
@@ -19,30 +21,8 @@ public class GarminProperties {
     @ToString.Exclude
     private String apiKey = "";
 
+    @DurationMin(nanos = 1)   // must be positive
     private Duration timeout = Duration.ofSeconds(30);
-
-    private int initialLookbackDays = 30;
-    private int overlapDays = 1;
-    private int pageSize = 20;
-
-    @PostConstruct
-    void validate() {
-        if (timeout.isZero() || timeout.isNegative()) {
-            throw new IllegalArgumentException("garmin.timeout must be positive");
-        }
-
-        if (initialLookbackDays < 1) {
-            throw new IllegalArgumentException("garmin.initial-lookback-days must be >= 1");
-        }
-
-        if (overlapDays < 0) {
-            throw new IllegalArgumentException("garmin.overlap-days must be >= 0");
-        }
-
-        if (pageSize < 1 || pageSize > 100) {
-            throw new IllegalArgumentException("garmin.page-size must be between 1 and 100");
-        }
-    }
 
     /** Called when the key is actually needed, so the app can start without it. */
     public String requireApiKey() {

@@ -1,10 +1,11 @@
 package cz.jpetrla.garmin.demo.activity.garmin;
 
+import lombok.Getter;
 import org.springframework.http.HttpStatusCode;
 
+@Getter
 public class GarminApiException extends RuntimeException {
 
-    /** HTTP status returned by Garmin, or {@code null} when there was no HTTP response (I/O error, empty body). */
     private final HttpStatusCode status;
 
     public GarminApiException(String message) {
@@ -18,9 +19,5 @@ public class GarminApiException extends RuntimeException {
     public GarminApiException(String message, Throwable cause, HttpStatusCode status) {
         super(message, cause);
         this.status = status;
-    }
-
-    public HttpStatusCode getStatus() {
-        return status;
     }
 }

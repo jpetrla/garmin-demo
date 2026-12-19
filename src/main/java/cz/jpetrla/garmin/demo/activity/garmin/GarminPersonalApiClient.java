@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -21,6 +22,9 @@ public class GarminPersonalApiClient {
     private static final String SEARCH_PATH = "/activitylist-service/activities/search/activities";
     private static final String ACTIVITY_PATH = "/activity-service/activity/{id}";
     private static final String DOWNLOAD_PATH = "/download-service/files/activity/{id}";
+
+    // Base64url parts separated by dots: three for a signed JWT, five for an encrypted one.
+    private static final Pattern JWT = Pattern.compile("[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){2,4}");
 
     private final RestClient restClient;
     private final GarminProperties properties;
@@ -111,6 +115,14 @@ public class GarminPersonalApiClient {
             throw new GarminApiException("Garmin token endpoint returned an empty response");
         }
 
-        return token.strip();
+        // The token is cached until Garmin answers 401, so anything else (e.g. an HTML maintenance
+        // page sent with status 200) must be rejected here. The body is left out of the message,
+        // because it may contain a credential.
+        String stripped = token.strip();
+        if (!JWT.matcher(stripped).matches()) {
+            throw new GarminApiException("Garmin token endpoint returned something other than a JWT");
+        }
+
+        return stripped;
     }
 }

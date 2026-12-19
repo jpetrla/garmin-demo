@@ -29,7 +29,9 @@ class GarminPersonalApiClientTest {
     private static final String TOKEN_URL = BASE_URL + "/personalapitoken-service/personal-api/personal-api-key/token";
     private static final String SEARCH_PATH = BASE_URL + "/activitylist-service/activities/search/activities";
     private static final String ACTIVITIES_JSON = """
-            [{"activityId": 1, "startTimeGMT": "2026-12-01 10:00:00", "somethingNew": true}]""";
+            [{"activityId": 1, "startTimeLocal": "2026-12-01 11:00:00",
+              "activityType": {"typeId": 13, "typeKey": "strength_training", "parentTypeId": 29},
+              "somethingNew": true}]""";
 
     private MockRestServiceServer server;
     private GarminProperties properties;
@@ -48,28 +50,28 @@ class GarminPersonalApiClientTest {
 
     @Test
     void searchActivities_sendsTokenAndParametersAndIgnoresUnknownFields() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(requestTo(SEARCH_PATH + "?start=5&limit=10"))
                 .andExpect(method(org.springframework.http.HttpMethod.GET))
                 .andExpect(queryParam("start", "5"))
                 .andExpect(queryParam("limit", "10"))
-                .andExpect(header("Authorization", "Bearer jwt-1"))
+                .andExpect(header("Authorization", "Bearer jwt.token.1"))
                 .andRespond(withSuccess(ACTIVITIES_JSON, MediaType.APPLICATION_JSON));
 
         List<GarminActivitySummary> activities = client.searchActivities(5, 10);
 
-        assertEquals(List.of(new GarminActivitySummary(1L, "2026-12-01 10:00:00")), activities);
+        assertEquals(List.of(new GarminActivitySummary(1L, "2026-12-01 11:00:00", new GarminActivitySummary.ActivityType("strength_training"))), activities);
         server.verify();
     }
 
     @Test
     void token_isRequestedOnlyOnceAndReused() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
-                .andExpect(header("Authorization", "Bearer jwt-1"))
+                .andExpect(header("Authorization", "Bearer jwt.token.1"))
                 .andRespond(withSuccess("{\"activityId\":1}", MediaType.APPLICATION_JSON));
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/2"))
-                .andExpect(header("Authorization", "Bearer jwt-1"))
+                .andExpect(header("Authorization", "Bearer jwt.token.1"))
                 .andRespond(withSuccess("{\"activityId\":2}", MediaType.APPLICATION_JSON));
 
         assertEquals("{\"activityId\":1}", client.getActivity(1L));
@@ -79,13 +81,13 @@ class GarminPersonalApiClientTest {
 
     @Test
     void unauthorized_requestsNewTokenAndRetriesOnce() {
-        expectToken("jwt-old");
+        expectToken("jwt.token.old");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
-                .andExpect(header("Authorization", "Bearer jwt-old"))
+                .andExpect(header("Authorization", "Bearer jwt.token.old"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
-        expectToken("jwt-new");
+        expectToken("jwt.token.new");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
-                .andExpect(header("Authorization", "Bearer jwt-new"))
+                .andExpect(header("Authorization", "Bearer jwt.token.new"))
                 .andRespond(withSuccess("{\"activityId\":1}", MediaType.APPLICATION_JSON));
 
         assertEquals("{\"activityId\":1}", client.getActivity(1L));
@@ -94,10 +96,10 @@ class GarminPersonalApiClientTest {
 
     @Test
     void unauthorizedTwice_throwsGarminApiException() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
-        expectToken("jwt-2");
+        expectToken("jwt.token.2");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
@@ -124,8 +126,22 @@ class GarminPersonalApiClientTest {
     }
 
     @Test
+    void nonJwtTokenResponse_isRejectedAndNotCached() {
+        server.expect(once(), requestTo(TOKEN_URL))
+                .andRespond(withSuccess("<html>\n<body>Maintenance</body>\n</html>", MediaType.TEXT_HTML));
+        expectToken("jwt.token.1");
+        server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
+                .andExpect(header("Authorization", "Bearer jwt.token.1"))
+                .andRespond(withSuccess("{\"activityId\":1}", MediaType.APPLICATION_JSON));
+
+        assertThrows(GarminApiException.class, () -> client.getActivity(1L));
+        assertEquals("{\"activityId\":1}", client.getActivity(1L));
+        server.verify();
+    }
+
+    @Test
     void searchActivities_returnsEmptyListForEmptyBody() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(SEARCH_PATH + "?start=0&limit=20"))
                 .andRespond(withSuccess());
 
@@ -142,7 +158,7 @@ class GarminPersonalApiClientTest {
 
     @Test
     void ioError_isWrappedInGarminApiExceptionWithoutStatus() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
                 .andRespond(withException(new IOException("connection reset")));
 
@@ -153,7 +169,7 @@ class GarminPersonalApiClientTest {
 
     @Test
     void serverError_isWrappedInGarminApiException() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
@@ -164,9 +180,9 @@ class GarminPersonalApiClientTest {
     @Test
     void downloadActivityFile_returnsBytes() {
         byte[] zip = {1, 2, 3};
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/download-service/files/activity/7"))
-                .andExpect(header("Authorization", "Bearer jwt-1"))
+                .andExpect(header("Authorization", "Bearer jwt.token.1"))
                 .andRespond(withSuccess(zip, MediaType.APPLICATION_OCTET_STREAM));
 
         assertArrayEquals(zip, client.downloadActivityFile(7L));
@@ -175,7 +191,7 @@ class GarminPersonalApiClientTest {
 
     @Test
     void downloadActivityFile_emptyResponseThrowsGarminApiException() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/download-service/files/activity/7"))
                 .andRespond(withSuccess(new byte[0], MediaType.APPLICATION_OCTET_STREAM));
 
@@ -185,7 +201,7 @@ class GarminPersonalApiClientTest {
 
     @Test
     void notFound_carriesHttpStatusInException() {
-        expectToken("jwt-1");
+        expectToken("jwt.token.1");
         server.expect(once(), requestTo(BASE_URL + "/activity-service/activity/1"))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
 

@@ -35,12 +35,13 @@ class GarminActivityControllerWebMvcTest {
     @Test
     void searchActivities_usesDefaultsAndReturnsList() throws Exception {
         when(garminClient.searchActivities(0, 20))
-                .thenReturn(List.of(new GarminActivitySummary(42L, "2026-12-01 10:00:00")));
+                .thenReturn(List.of(new GarminActivitySummary(42L, "2026-12-01 11:00:00", new GarminActivitySummary.ActivityType("strength_training"))));
 
         mockMvc.perform(get("/api/garmin/activities"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].activityId").value(42))
-                .andExpect(jsonPath("$[0].startTimeGMT").value("2026-12-01 10:00:00"));
+                .andExpect(jsonPath("$[0].startTimeLocal").value("2026-12-01 11:00:00"))
+                .andExpect(jsonPath("$[0].activityType.typeKey").value("strength_training"));
     }
 
     @Test

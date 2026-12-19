@@ -3,6 +3,7 @@ package cz.jpetrla.garmin.demo.activity.garmin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.NestedExceptionUtils;
 
@@ -10,7 +11,6 @@ import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,9 +28,6 @@ class GarminPropertiesTest {
             assertEquals("https://personal.connectapi.garmin.com", properties.getBaseUrl());
             assertEquals("", properties.getApiKey());
             assertEquals(Duration.ofSeconds(30), properties.getTimeout());
-            assertEquals(30, properties.getInitialLookbackDays());
-            assertEquals(1, properties.getOverlapDays());
-            assertEquals(20, properties.getPageSize());
         });
     }
 
@@ -40,41 +37,26 @@ class GarminPropertiesTest {
                 .withPropertyValues(
                         "garmin.api-key=abc123",
                         "garmin.base-url=http://localhost:1",
-                        "garmin.timeout=5s",
-                        "garmin.initial-lookback-days=7",
-                        "garmin.overlap-days=2",
-                        "garmin.page-size=50")
+                        "garmin.timeout=5s")
                 .run(context -> {
                     GarminProperties properties = context.getBean(GarminProperties.class);
 
                     assertEquals("abc123", properties.getApiKey());
                     assertEquals("http://localhost:1", properties.getBaseUrl());
                     assertEquals(Duration.ofSeconds(5), properties.getTimeout());
-                    assertEquals(7, properties.getInitialLookbackDays());
-                    assertEquals(2, properties.getOverlapDays());
-                    assertEquals(50, properties.getPageSize());
                 });
     }
 
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "garmin.timeout=0s              | garmin.timeout must be positive",
-            "garmin.timeout=-1s             | garmin.timeout must be positive",
-            "garmin.initial-lookback-days=0 | garmin.initial-lookback-days must be >= 1",
-            "garmin.overlap-days=-1         | garmin.overlap-days must be >= 0",
-            "garmin.page-size=0             | garmin.page-size must be between 1 and 100",
-            "garmin.page-size=101           | garmin.page-size must be between 1 and 100"
-    })
-    void failsStartupOnInvalidValue(String property, String expectedMessage) {
+    @ValueSource(strings = {"0s", "-1s"})
+    void failsStartupOnNonPositiveTimeout(String timeout) {
         contextRunner
-                .withPropertyValues(property)
+                .withPropertyValues("garmin.timeout=" + timeout)
                 .run(context -> {
                     Throwable failure = context.getStartupFailure();
 
                     assertNotNull(failure);
-                    Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(failure);
-                    assertInstanceOf(IllegalArgumentException.class, rootCause);
-                    assertEquals(expectedMessage, rootCause.getMessage());
+                    assertTrue(NestedExceptionUtils.getMostSpecificCause(failure).getMessage().contains("garmin.timeout"));
                 });
     }
 
