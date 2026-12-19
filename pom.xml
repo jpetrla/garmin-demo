@@ -5,19 +5,19 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
     <groupId>cz.jpetrla.garmin</groupId>
-    <artifactId>demo</artifactId>
+    <artifactId>garmin-demo</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>garmin-demo</name>
     <description>garmin-demo</description>
 
     <properties>
         <java.version>25</java.version>
-        <garmin.fit.version>21.221.0</garmin.fit.version>
+        <garmin.fit.version>21.223.0</garmin.fit.version>
         <lombok.version>1.18.48</lombok.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -28,6 +28,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
         <dependency>
