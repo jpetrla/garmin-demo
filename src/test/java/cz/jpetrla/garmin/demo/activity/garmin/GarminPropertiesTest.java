@@ -26,7 +26,7 @@ class GarminPropertiesTest {
             GarminProperties properties = context.getBean(GarminProperties.class);
 
             assertEquals("https://personal.connectapi.garmin.com", properties.getBaseUrl());
-            assertEquals("", properties.getApiKey());
+            assertThrows(IllegalStateException.class, properties::requireApiKey);
             assertEquals(Duration.ofSeconds(30), properties.getTimeout());
         });
     }
@@ -41,7 +41,7 @@ class GarminPropertiesTest {
                 .run(context -> {
                     GarminProperties properties = context.getBean(GarminProperties.class);
 
-                    assertEquals("abc123", properties.getApiKey());
+                    assertEquals("abc123", properties.requireApiKey());
                     assertEquals("http://localhost:1", properties.getBaseUrl());
                     assertEquals(Duration.ofSeconds(5), properties.getTimeout());
                 });

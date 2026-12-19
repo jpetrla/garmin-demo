@@ -1,5 +1,6 @@
 package cz.jpetrla.garmin.demo.activity.garmin;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -18,6 +19,7 @@ public class GarminProperties {
 
     private String baseUrl = "https://personal.connectapi.garmin.com";
 
+    @Getter(AccessLevel.NONE)   // read only through requireApiKey()
     @ToString.Exclude
     private String apiKey = "";
 
