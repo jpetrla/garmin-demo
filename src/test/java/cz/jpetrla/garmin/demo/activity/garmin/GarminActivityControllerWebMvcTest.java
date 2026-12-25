@@ -122,6 +122,17 @@ class GarminActivityControllerWebMvcTest {
     }
 
     @Test
+    void garminNotConfigured_returnsServiceUnavailable() throws Exception {
+        when(garminClient.getActivity(42L))
+                .thenThrow(new GarminNotConfiguredException("internal configuration hint"));
+
+        mockMvc.perform(get("/api/garmin/activities/42"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("The Garmin API key is missing or malformed."));
+    }
+
+    @Test
     void nonNumericId_returnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/garmin/activities/abc"))
                 .andExpect(status().isBadRequest());

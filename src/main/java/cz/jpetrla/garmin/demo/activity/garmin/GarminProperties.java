@@ -31,13 +31,13 @@ public class GarminProperties {
         String key = apiKey.strip();
 
         if (key.isEmpty()) {
-            throw new IllegalStateException("Garmin API key is not configured (set GARMIN_PERSONAL_API_KEY).");
+            throw new GarminNotConfiguredException("Garmin API key is not configured (set GARMIN_PERSONAL_API_KEY).");
         }
 
         // Printable ASCII only: typographic quotes or stray characters make Garmin answer with
         // an unhelpful 400 "Authentication missing".
         if (!key.chars().allMatch(c -> c >= 0x21 && c <= 0x7E)) {
-            throw new IllegalStateException("Garmin API key contains characters outside printable ASCII.");
+            throw new GarminNotConfiguredException("Garmin API key contains characters outside printable ASCII.");
         }
         
         return key;

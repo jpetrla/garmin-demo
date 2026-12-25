@@ -214,7 +214,7 @@ class GarminPersonalApiClientTest {
     void missingApiKey_failsWithoutAnyHttpCall() {
         properties.setApiKey("");
 
-        assertThrows(IllegalStateException.class, () -> client.getActivity(1L));
+        assertThrows(GarminNotConfiguredException.class, () -> client.getActivity(1L));
         server.verify();   // no expectations were set, so any request would have failed the call
     }
 

@@ -4,6 +4,7 @@ import cz.jpetrla.garmin.demo.activity.ActivityNotFoundException;
 import cz.jpetrla.garmin.demo.activity.DuplicateActivityException;
 import cz.jpetrla.garmin.demo.activity.InvalidActivityFileException;
 import cz.jpetrla.garmin.demo.activity.garmin.GarminApiException;
+import cz.jpetrla.garmin.demo.activity.garmin.GarminNotConfiguredException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
         log.error("Garmin API call failed", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "The Garmin API is currently unavailable.");
+    }
+
+    @ExceptionHandler(GarminNotConfiguredException.class)
+    public ProblemDetail handleGarminNotConfigured(GarminNotConfiguredException ex) {
+        log.warn("Garmin API is not configured: {}", ex.getMessage());
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The Garmin API key is missing or malformed.");
     }
 
     @ExceptionHandler(Exception.class)

@@ -26,7 +26,7 @@ class GarminPropertiesTest {
             GarminProperties properties = context.getBean(GarminProperties.class);
 
             assertEquals("https://personal.connectapi.garmin.com", properties.getBaseUrl());
-            assertThrows(IllegalStateException.class, properties::requireApiKey);
+            assertThrows(GarminNotConfiguredException.class, properties::requireApiKey);
             assertEquals(Duration.ofSeconds(30), properties.getTimeout());
         });
     }
@@ -84,7 +84,7 @@ class GarminPropertiesTest {
     void requireApiKey_rejectsMissingKey() {
         GarminProperties properties = new GarminProperties();
 
-        IllegalStateException exception = assertThrows(IllegalStateException.class, properties::requireApiKey);
+        GarminNotConfiguredException exception = assertThrows(GarminNotConfiguredException.class, properties::requireApiKey);
 
         assertTrue(exception.getMessage().contains("not configured"));
     }
@@ -94,7 +94,7 @@ class GarminPropertiesTest {
         GarminProperties properties = new GarminProperties();
         properties.setApiKey("   ");
 
-        assertThrows(IllegalStateException.class, properties::requireApiKey);
+        assertThrows(GarminNotConfiguredException.class, properties::requireApiKey);
     }
 
     @ParameterizedTest
@@ -107,7 +107,7 @@ class GarminPropertiesTest {
         GarminProperties properties = new GarminProperties();
         properties.setApiKey(key);
 
-        IllegalStateException exception = assertThrows(IllegalStateException.class, properties::requireApiKey);
+        GarminNotConfiguredException exception = assertThrows(GarminNotConfiguredException.class, properties::requireApiKey);
 
         assertTrue(exception.getMessage().contains("printable ASCII"));
         assertFalse(exception.getMessage().contains(key));
